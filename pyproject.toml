@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mpc"
+version = "0.1.0"
+description = "Metastable Propositional Calculus — a thermodynamic framework for resource-bounded inference"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+dependencies = [
+    "anthropic>=0.25.0",
+    "mcp>=1.0.0",
+]
+
+[project.scripts]
+mpc-server = "mpc_server.server:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["mpc_core*", "mpc_server*"]
+
+[tool.setuptools.package-data]
+"*" = ["static/*"]
