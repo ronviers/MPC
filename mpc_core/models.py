@@ -122,3 +122,26 @@ class MPCResult:
             "k_states": self.k_states,
             "analytical_summary": self.analytical_summary,
         }
+@dataclass
+class SequenceStep:
+    step_index: int
+    text: str
+    result: MPCResult
+    eta_matrix: dict[str, float]  # Tracks accumulated η_i for this step
+
+@dataclass
+class SequenceResult:
+    steps: list[SequenceStep]
+
+    def to_dict(self) -> dict:
+        return {
+            "steps": [
+                {
+                    "step_index": s.step_index,
+                    "text": s.text,
+                    "result": s.result.to_dict(),
+                    "eta_matrix": s.eta_matrix,
+                }
+                for s in self.steps
+            ]
+        }

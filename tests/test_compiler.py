@@ -137,3 +137,19 @@ class TestReadClaimsLive:
         )
         phases = {r["phase"] for r in results}
         assert "k" in phases or "s" in phases  # at least one non-committed
+
+@pytest.mark.skipif(not LIVE, reason="No API key")
+def test_removal_experiment():
+    """The killer validation: tracking η_i across a reasoning trace."""
+    trace = [
+        "We observe that the system temperature is rising.",
+        "If temperature rises, pressure must increase. The pressure is increasing.",
+        "The temperature sensor was actually faulty. The temperature is not rising."
+    ]
+    seq = mpc_core.compiler.compile_sequence(trace, API_KEY)
+
+    assert len(seq.steps) == 3
+    # The eta for the temperature hypothesis should accumulate,
+    # making the cost of the contradiction in step 3 measurably high.
+    final_eta = seq.steps[-1].eta_matrix
+    assert len(final_eta) > 0

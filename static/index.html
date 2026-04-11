@@ -149,6 +149,7 @@
   <button onclick="switchTab('landscape')">Energy landscape</button>
   <button onclick="switchTab('matrix')">Compatibility matrix</button>
   <button onclick="switchTab('budget')">Budget calculator</button>
+  <button onclick="switchTab('heatmap')">Historical Heatmap</button>
   <button onclick="switchTab('about')">About</button>
 </nav>
 
@@ -256,6 +257,20 @@
 </div>
 
 <!-- ═══════════════════════════════════════════════════════════ TAB: about ══ -->
+<div id="tab-heatmap" class="tab">
+  <div class="api-row">
+    <label style="white-space:nowrap;margin:0">API key</label>
+    <input type="text" id="api-key-heatmap" placeholder="sk-ant-…" autocomplete="off">
+  </div>
+  <p style="font-size:.85rem;color:var(--muted);margin-bottom:1rem">
+    Evaluate a sequence of reasoning steps to observe how the thermodynamic cost of deletion (η) 
+    accumulates over time as hypotheses become historically embedded.
+  </p>
+  <label>Reasoning Sequence (separate steps with a blank line)</label>
+  <textarea id="heatmap-input" placeholder="Step 1: The system temperature is rising.&#10;&#10;Step 2: If temperature rises, pressure increases.&#10;&#10;Step 3: The sensor is faulty. Temperature is not rising."></textarea>
+  <button class="run" id="btn-heatmap" onclick="runHeatmap()">Generate Heatmap →</button>
+  <div id="heatmap-out" style="margin-top:1.2rem"></div>
+</div>
 <div id="tab-about" class="tab">
   <div class="summary-box" style="max-width:680px;line-height:1.8">
     <p style="margin-bottom:.8rem">
@@ -693,6 +708,72 @@ document.getElementById('api-key').addEventListener('input', function() {
 document.getElementById('api-key-claims').addEventListener('input', function() {
   document.getElementById('api-key').value = this.value;
 });
+// ── HEATMAP TAB ──────────────────────────────────────────────────────────────
+document.getElementById('api-key-heatmap').addEventListener('input', function() {
+  document.getElementById('api-key').value = this.value;
+});
+
+async function runHeatmap() {
+  const raw = document.getElementById('heatmap-input').value;
+  // Split on double newlines to separate the sequence into distinct steps
+  const texts = raw.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
+  if (!texts.length) return;
+  
+  const out = document.getElementById('heatmap-out');
+  const btn = document.getElementById('btn-heatmap');
+  btn.disabled = true;
+  setLoading(out, 'Analyzing sequential historical depth (this takes longer)...');
+  
+  try {
+    const data = await callServer({ action: 'compile_sequence', texts });
+    renderHeatmap(data, out);
+  } catch(e) {
+    setError(out, e.message);
+  } finally { btn.disabled = false; }
+}
+
+function renderHeatmap(data, out) {
+  if (!data.steps || !data.steps.length) { out.innerHTML = ''; return; }
+  
+  // Extract all unique hypothesis IDs
+  const allIds = new Set();
+  data.steps.forEach(step => {
+    Object.keys(step.eta_matrix).forEach(id => allIds.add(id));
+  });
+  const ids = Array.from(allIds).sort();
+
+  let html = `<div class="matrix-wrap"><table><tr><th style="text-align:left; width:40%;">Step Text</th>`;
+  ids.forEach(id => html += `<th>${id} (η)</th>`);
+  html += `</tr>`;
+
+  data.steps.forEach(step => {
+    html += `<tr>
+      <td style="text-align:left; font-size: 0.8rem;"><strong>${step.step_index + 1}</strong>: ${step.text}</td>`;
+    
+    ids.forEach(id => {
+      const val = step.eta_matrix[id] || 0;
+      // Calculate heat intensity (transition from dark blue/grey to bright red)
+      const intensity = Math.min(val / 10, 1); 
+      const r = Math.round(248 * intensity + 34 * (1-intensity));
+      const g = Math.round(113 * intensity + 38 * (1-intensity));
+      const b = Math.round(113 * intensity + 58 * (1-intensity));
+      
+      const bg = val > 0 ? `rgb(${r},${g},${b})` : 'var(--bg3)';
+      const fg = val > 0 ? '#fff' : 'var(--muted)';
+      const fw = val > 0 ? 'bold' : 'normal';
+      
+      html += `<td style="background:${bg}; color:${fg}; font-weight:${fw};">${val > 0 ? val.toFixed(1) : '—'}</td>`;
+    });
+    html += `</tr>`;
+  });
+  
+  html += `</table></div>`;
+  html += `<p style="font-size:.75rem;color:var(--muted);margin-top:.6rem">
+    Cells show η_i (accumulated holding cost). Warmer colors = deeper historical embeddedness. 
+    Removing a proposition with a high η_i requires more thermodynamic work to undo its correlations.
+  </p>`;
+  out.innerHTML = html;
+}
 </script>
 </body>
 </html>

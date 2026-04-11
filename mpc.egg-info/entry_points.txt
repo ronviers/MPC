@@ -1,0 +1,2 @@
+[console_scripts]
+mpc-server = mpc_server.server:main

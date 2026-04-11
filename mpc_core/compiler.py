@@ -347,3 +347,39 @@ def _build_result(
         k_states=k_ids,
         analytical_summary=data.get("analytical_summary", ""),
     )
+
+def compile_sequence(
+    texts: list[str],
+    api_key: str,
+    **kwargs
+) -> 'SequenceResult':
+    """
+    Run compile() across a reasoning trace to track historical depth.
+    Accumulates η_i(t) = Σ u_i(τ) across steps.
+    """
+    from .models import SequenceStep, SequenceResult
+    
+    steps = []
+    accumulated_eta = {}
+
+    for i, text in enumerate(texts):
+        # 1. Compile the current step
+        result = compile(text, api_key, **kwargs)
+
+        # 2. Accumulate η_i (historical depth / usage cost)
+        current_eta = {}
+        for h in result.hypotheses:
+            # Add holding cost to the historical accumulation
+            prev_eta = accumulated_eta.get(h.id, 0.0)
+            new_eta = prev_eta + h.holding_cost
+            current_eta[h.id] = new_eta
+            accumulated_eta[h.id] = new_eta
+
+        steps.append(SequenceStep(
+            step_index=i,
+            text=text,
+            result=result,
+            eta_matrix=current_eta.copy()
+        ))
+
+    return SequenceResult(steps=steps)

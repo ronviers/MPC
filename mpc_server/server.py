@@ -74,6 +74,9 @@ class _UIHandler(BaseHTTPRequestHandler):
             if action == "compile":
                 result = mpc_core.compile(payload["text"], api_key)
                 response_data = result.to_dict()
+            elif action == "compile_sequence":
+                result = mpc_core.compile_sequence(payload["texts"], api_key)
+                response_data = result.to_dict()    
             elif action == "read_claims":
                 response_data = mpc_core.read_claims(payload["claims"], api_key)
             elif action == "budget_estimate":
