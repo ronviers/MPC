@@ -4,15 +4,37 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mpc"
-version = "0.1.0"
+version = "0.2.0"
 description = "Metastable Propositional Calculus — a thermodynamic framework for resource-bounded inference"
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.11"
 dependencies = [
+    # Core inference backends
     "anthropic>=0.25.0",
     "mcp>=1.0.0",
+
+    # Scientific computing (partition function, spin-glass solver)
+    "numpy>=1.26.0",
+    # qutip and netket are optional heavy deps — installed separately (see README)
+
+    # Cloud model backends (optional)
+    "google-generativeai>=0.5.0",
+
+    # Env file persistence
+    "python-dotenv>=1.0.0",
 ]
+
+[project.optional-dependencies]
+# Full thermodynamic computation (QuTiP exact partition function)
+qutip = ["qutip>=5.0.0"]
+
+# Spin-glass ground-state solver (NetKet + JAX)
+# Install separately:  pip install netket jax jaxlib
+netket = ["netket>=3.10.0"]
+
+# All optional backends
+full = ["mpc[qutip,netket]"]
 
 [project.scripts]
 mpc-server = "mpc_server.server:main"

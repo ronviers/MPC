@@ -1,6 +1,10 @@
 """
 MPC data models — dataclasses mirroring the JSON schema returned by the compiler.
 All energies in units of k_B T.
+
+v0.2 additions: partition_function, free_energy, entropy, thermal_energy, GroundState.
+v0.3 additions: SequenceStep carries id_map + reconciliation_stats;
+                SequenceResult carries the cross-step entity ledger.
 """
 from __future__ import annotations
 from dataclasses import dataclass, field
@@ -25,44 +29,58 @@ PHASE_DESCRIPTIONS = {
 
 @dataclass
 class Hypothesis:
-    id: str                          # H1, H2, …
-    text: str                        # The propositional unit
-    phase: MPCPhase                  # c / s / k / r
+    id: str                          # H1, H2, … — canonical across sequence steps
+    text: str
+    phase: MPCPhase
     barrier_height: float            # ΔE in units of k_B T
     holding_cost: float              # P·τ estimate in units of k_B T
     linguistic_register: str         # hard / soft / contradictory / neutral
-    rationale: str                   # Why this phase was assigned
+    rationale: str
 
 
 @dataclass
 class CompatibilityEntry:
-    hi: str                          # Hypothesis id
-    hj: str                          # Hypothesis id
+    hi: str
+    hj: str
     epsilon: float                   # Pairwise frustration ε_ij in k_B T units
-    compatible: bool                 # E(Hi, Hj) < E_s ?
+    compatible: bool
     joint_phase: MPCPhase
 
 
 @dataclass
 class EnergyModel:
-    E_star: float                    # Budget parameter in k_B T units
-    E_c: float                       # Committed threshold
-    E_s: float                       # Suspended threshold
-    total_load: float                # Sum of P_i·τ + β_i·η_i
-    budget_utilization: float        # total_load / E_star  (0–1)
-    dominant_phase: MPCPhase         # Phase of majority hypotheses
+    E_star: float
+    E_c: float
+    E_s: float
+    total_load: float
+    budget_utilization: float
+    dominant_phase: MPCPhase
+    partition_function: float = 1.0
+    free_energy: float = 0.0
+    entropy: float = 0.0
+    thermal_energy: float = 0.0
+    thermo_backend: str = "none"
+    matrix_mode: str = "dense"            # "dense" | "sparse"
+
+
+@dataclass
+class GroundState:
+    energy: float
+    config: list[int]
+    stable_ids: list[str]
+    backend: str
 
 
 @dataclass
 class BudgetEstimate:
-    N: int                           # Hypothesis count
-    d_avg: float                     # Average interaction degree
-    epsilon_min: float               # Minimum non-zero pairwise frustration
-    alpha: float                     # Substrate efficiency (0,1]
-    E_star: float                    # Energy budget
-    N_max: float                     # Theorem 6.1 bound
-    interpretation: str              # Human-readable explanation
-    margin: float                    # N_max - N  (positive = room remaining)
+    N: int
+    d_avg: float
+    epsilon_min: float
+    alpha: float
+    E_star: float
+    N_max: float
+    interpretation: str
+    margin: float
 
 
 @dataclass
@@ -72,76 +90,121 @@ class MPCResult:
     compatibility_matrix: list[CompatibilityEntry]
     energy_model: EnergyModel
     budget: BudgetEstimate
-    k_states: list[str]             # IDs of conflict hypotheses — the "undone work"
+    k_states: list[str]
     analytical_summary: str
+    ground_state: Optional[GroundState] = None
+    model_used: str = ""
 
     def to_dict(self) -> dict:
+        gs = None
+        if self.ground_state:
+            gs = {
+                "energy":     self.ground_state.energy,
+                "config":     self.ground_state.config,
+                "stable_ids": self.ground_state.stable_ids,
+                "backend":    self.ground_state.backend,
+            }
         return {
             "hypotheses": [
                 {
-                    "id": h.id,
-                    "text": h.text,
-                    "phase": h.phase,
-                    "phase_name": PHASE_NAMES[h.phase],
-                    "barrier_height": h.barrier_height,
-                    "holding_cost": h.holding_cost,
+                    "id":                  h.id,
+                    "text":                h.text,
+                    "phase":               h.phase,
+                    "phase_name":          PHASE_NAMES[h.phase],
+                    "barrier_height":      h.barrier_height,
+                    "holding_cost":        h.holding_cost,
                     "linguistic_register": h.linguistic_register,
-                    "rationale": h.rationale,
+                    "rationale":           h.rationale,
                 }
                 for h in self.hypotheses
             ],
             "compatibility_matrix": [
                 {
-                    "hi": e.hi,
-                    "hj": e.hj,
-                    "epsilon": e.epsilon,
-                    "compatible": e.compatible,
-                    "joint_phase": e.joint_phase,
+                    "hi":             e.hi,
+                    "hj":             e.hj,
+                    "epsilon":        e.epsilon,
+                    "compatible":     e.compatible,
+                    "joint_phase":    e.joint_phase,
                     "joint_phase_name": PHASE_NAMES[e.joint_phase],
                 }
                 for e in self.compatibility_matrix
             ],
             "energy_model": {
-                "E_star": self.energy_model.E_star,
-                "E_c": self.energy_model.E_c,
-                "E_s": self.energy_model.E_s,
-                "total_load": self.energy_model.total_load,
-                "budget_utilization": self.energy_model.budget_utilization,
-                "dominant_phase": self.energy_model.dominant_phase,
+                "E_star":              self.energy_model.E_star,
+                "E_c":                 self.energy_model.E_c,
+                "E_s":                 self.energy_model.E_s,
+                "total_load":          self.energy_model.total_load,
+                "budget_utilization":  self.energy_model.budget_utilization,
+                "dominant_phase":      self.energy_model.dominant_phase,
+                "partition_function":  self.energy_model.partition_function,
+                "free_energy":         self.energy_model.free_energy,
+                "entropy":             self.energy_model.entropy,
+                "thermal_energy":      self.energy_model.thermal_energy,
+                "thermo_backend":      self.energy_model.thermo_backend,
+                "matrix_mode":         self.energy_model.matrix_mode,
             },
             "budget": {
-                "N": self.budget.N,
-                "d_avg": self.budget.d_avg,
-                "epsilon_min": self.budget.epsilon_min,
-                "alpha": self.budget.alpha,
-                "E_star": self.budget.E_star,
-                "N_max": self.budget.N_max,
+                "N":              self.budget.N,
+                "d_avg":          self.budget.d_avg,
+                "epsilon_min":    self.budget.epsilon_min,
+                "alpha":          self.budget.alpha,
+                "E_star":         self.budget.E_star,
+                "N_max":  self.budget.N_max  if self.budget.N_max  != float("inf") else None,
                 "interpretation": self.budget.interpretation,
-                "margin": self.budget.margin,
+                "margin": self.budget.margin if self.budget.margin != float("inf") else None,
             },
-            "k_states": self.k_states,
+            "k_states":          self.k_states,
             "analytical_summary": self.analytical_summary,
+            "ground_state":      gs,
+            "model_used":        self.model_used,
         }
+
+
 @dataclass
 class SequenceStep:
     step_index: int
     text: str
     result: MPCResult
-    eta_matrix: dict[str, float]  # Tracks accumulated η_i for this step
+    eta_matrix: dict[str, float]           # accumulated η_i for this step
+    id_map: dict[str, str] = field(default_factory=dict)
+    # Layer 4 reconciliation audit: {"hard_match": n, "soft_match": n, "new": n}
+    reconciliation_stats: dict[str, int] = field(default_factory=dict)
+
 
 @dataclass
 class SequenceResult:
     steps: list[SequenceStep]
+    # Cross-step entity ledger: canonical_id → entity metadata
+    ledger: dict[str, dict] = field(default_factory=dict)
 
     def to_dict(self) -> dict:
         return {
             "steps": [
                 {
-                    "step_index": s.step_index,
-                    "text": s.text,
-                    "result": s.result.to_dict(),
-                    "eta_matrix": s.eta_matrix,
+                    "step_index":           s.step_index,
+                    "text":                 s.text,
+                    "result":               s.result.to_dict(),
+                    "eta_matrix":           s.eta_matrix,
+                    "id_map":               s.id_map,
+                    "reconciliation_stats": s.reconciliation_stats,
                 }
                 for s in self.steps
-            ]
+            ],
+            "ledger": self.ledger,
         }
+
+    def entity_timeline(self) -> dict[str, list[dict]]:
+        """
+        Return a per-entity timeline: canonical_id → [{step, phase, η}, …]
+        Useful for visualising how each entity evolves across steps.
+        """
+        timeline: dict[str, list[dict]] = {}
+        for step in self.steps:
+            for h in step.result.hypotheses:
+                timeline.setdefault(h.id, []).append({
+                    "step":    step.step_index,
+                    "phase":   h.phase,
+                    "eta":     step.eta_matrix.get(h.id, 0.0),
+                    "barrier": h.barrier_height,
+                })
+        return timeline
