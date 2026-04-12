@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MPC — Metastable Propositional Calculus</title>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
 <style>
   :root {
     --bg: #0f1117; --bg2: #1a1d27; --bg3: #22263a;
@@ -15,63 +16,77 @@
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { background: var(--bg); color: var(--text); min-height: 100vh; }
 
-  header {
-    border-bottom: 1px solid var(--border);
-    padding: 1rem 2rem;
-    display: flex; align-items: center; gap: 1rem;
-  }
+  header { border-bottom: 1px solid var(--border); padding: 1rem 2rem;
+           display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
   header h1 { font-size: 1.1rem; letter-spacing: .05em; }
   header span { color: var(--muted); font-size: .85rem; }
   .badge { background: var(--bg3); border: 1px solid var(--border);
-            padding: .2rem .6rem; border-radius: 4px; font-size: .75rem; }
+           padding: .2rem .6rem; border-radius: 4px; font-size: .75rem; }
 
   nav { display: flex; gap: 0; border-bottom: 1px solid var(--border);
         padding: 0 2rem; overflow-x: auto; }
-  nav button {
-    background: none; border: none; color: var(--muted);
-    padding: .75rem 1.2rem; cursor: pointer; font: inherit;
-    font-size: .85rem; border-bottom: 2px solid transparent;
-    white-space: nowrap; transition: color .15s;
-  }
+  nav button { background: none; border: none; color: var(--muted);
+               padding: .75rem 1.2rem; cursor: pointer; font: inherit;
+               font-size: .85rem; border-bottom: 2px solid transparent;
+               white-space: nowrap; transition: color .15s; }
   nav button.active { color: var(--text); border-bottom-color: var(--accent); }
-  nav button:hover { color: var(--text); }
+  nav button:hover  { color: var(--text); }
 
   .tab { display: none; padding: 1.5rem 2rem; }
   .tab.active { display: block; }
 
-  /* ── inputs ── */
-  textarea, input[type=text], input[type=number] {
-    width: 100%; background: var(--bg2); border: 1px solid var(--border);
+  textarea, input[type=text], input[type=number], input[type=password], select {
+    background: var(--bg2); border: 1px solid var(--border);
     color: var(--text); font: inherit; font-size: .85rem;
-    padding: .6rem .8rem; border-radius: 6px; resize: vertical;
+    padding: .6rem .8rem; border-radius: 6px;
   }
-  textarea { min-height: 140px; }
-  button.run {
-    background: var(--accent); color: #fff; border: none;
-    padding: .55rem 1.4rem; border-radius: 6px; cursor: pointer;
-    font: inherit; font-size: .85rem; margin-top: .6rem;
-  }
+  textarea { width: 100%; resize: vertical; min-height: 140px; }
+  input[type=text], input[type=password], input[type=number] { width: 100%; }
+  select { cursor: pointer; }
+  select option { background: var(--bg2); }
+
+  button.run { background: var(--accent); color: #fff; border: none;
+               padding: .55rem 1.4rem; border-radius: 6px; cursor: pointer;
+               font: inherit; font-size: .85rem; margin-top: .6rem; }
   button.run:disabled { opacity: .5; cursor: not-allowed; }
+  button.sm { background: var(--bg3); color: var(--muted); border: 1px solid var(--border);
+              padding: .3rem .8rem; border-radius: 4px; cursor: pointer;
+              font: inherit; font-size: .75rem; }
+  button.sm:hover { color: var(--text); }
+
   label { font-size: .8rem; color: var(--muted); display: block; margin-bottom: .3rem; }
 
-  /* ── phase chips ── */
-  .chip {
-    display: inline-block; padding: .15rem .5rem; border-radius: 4px;
-    font-size: .75rem; font-weight: 700; letter-spacing: .04em;
+  /* ── Model selector row ── */
+  .model-row {
+    display: flex; gap: .6rem; align-items: flex-end;
+    margin-bottom: 1rem; flex-wrap: wrap;
   }
+  .model-row > div { display: flex; flex-direction: column; }
+  .model-row .api-group { flex: 1; min-width: 220px; display: flex; gap: .4rem; align-items: flex-end; }
+  .model-row .api-group input { flex: 1; }
+  .backend-badge {
+    font-size: .7rem; padding: .2rem .5rem; border-radius: 4px;
+    border: 1px solid var(--border); background: var(--bg3); color: var(--muted);
+    white-space: nowrap; align-self: flex-end; margin-bottom: .05rem;
+  }
+  .backend-ollama   { border-color: #38bdf8; color: #38bdf8; }
+  .backend-anthropic{ border-color: #a78bfa; color: #a78bfa; }
+  .backend-google   { border-color: #34d399; color: #34d399; }
+
+  /* ── chips ── */
+  .chip { display: inline-block; padding: .15rem .5rem; border-radius: 4px;
+          font-size: .75rem; font-weight: 700; letter-spacing: .04em; }
   .chip-c { background: #052e16; color: var(--c); border: 1px solid #166534; }
   .chip-s { background: #422006; color: var(--s); border: 1px solid #854d0e; }
   .chip-k { background: #450a0a; color: var(--k); border: 1px solid #991b1b; }
   .chip-r { background: #1e293b; color: var(--r); border: 1px solid #334155; }
 
   /* ── hypothesis cards ── */
-  .h-card {
-    background: var(--bg2); border: 1px solid var(--border);
-    border-radius: 8px; padding: .9rem 1rem; margin-bottom: .6rem;
-    display: grid; grid-template-columns: 2.5rem 1fr auto; gap: .5rem;
-    align-items: start;
-  }
-  .h-id { color: var(--muted); font-size: .8rem; padding-top: .1rem; }
+  .h-card { background: var(--bg2); border: 1px solid var(--border);
+            border-radius: 8px; padding: .9rem 1rem; margin-bottom: .6rem;
+            display: grid; grid-template-columns: 2.5rem 1fr auto;
+            gap: .5rem; align-items: start; }
+  .h-id  { color: var(--muted); font-size: .8rem; padding-top: .1rem; }
   .h-text { font-size: .85rem; line-height: 1.5; }
   .h-rationale { font-size: .75rem; color: var(--muted); margin-top: .3rem; }
   .h-meta { display: flex; gap: .4rem; flex-wrap: wrap; margin-top: .3rem; }
@@ -81,13 +96,14 @@
   table { border-collapse: collapse; font-size: .78rem; }
   th, td { border: 1px solid var(--border); padding: .3rem .6rem; text-align: center; }
   th { background: var(--bg3); color: var(--muted); }
-  td.compat { color: var(--c); } td.incompat { color: var(--k); }
+  td.compat   { color: var(--c); }
+  td.incompat { color: var(--k); }
 
   /* ── energy bar ── */
   .energy-bar-wrap { background: var(--bg3); border-radius: 6px;
-                      height: 8px; overflow: hidden; margin: .4rem 0; }
+                     height: 8px; overflow: hidden; margin: .4rem 0; }
   .energy-bar { height: 100%; background: var(--accent);
-                 border-radius: 6px; transition: width .4s; }
+                border-radius: 6px; transition: width .4s; }
 
   /* ── budget panel ── */
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
@@ -96,33 +112,29 @@
   .stat-box .val { font-size: 1.6rem; font-weight: 700; }
   .stat-box .lbl { font-size: .75rem; color: var(--muted); margin-top: .2rem; }
 
-  /* ── claims tab ── */
+  /* ── claims ── */
   #claims-input { min-height: 100px; }
-  .claim-row {
-    display: flex; align-items: flex-start; gap: .8rem;
-    background: var(--bg2); border: 1px solid var(--border);
-    border-radius: 6px; padding: .7rem .9rem; margin-bottom: .4rem;
-  }
-  .claim-row .text { font-size: .85rem; flex: 1; line-height: 1.4; }
+  .claim-row { display: flex; align-items: flex-start; gap: .8rem;
+               background: var(--bg2); border: 1px solid var(--border);
+               border-radius: 6px; padding: .7rem .9rem; margin-bottom: .4rem; }
+  .claim-row .text      { font-size: .85rem; flex: 1; line-height: 1.4; }
   .claim-row .rationale { font-size: .73rem; color: var(--muted); margin-top: .2rem; }
 
-  /* ── energy landscape canvas ── */
-  #landscape-canvas { width: 100%; border-radius: 8px; display: block;
-                       border: 1px solid var(--border); background: var(--bg2); }
-  .landscape-controls {
-    display: flex; gap: 1rem; align-items: center; margin-bottom: .8rem;
-    flex-wrap: wrap;
-  }
-  .slider-wrap { display: flex; align-items: center; gap: .5rem; flex: 1; }
-  .slider-wrap label { white-space: nowrap; margin: 0; }
-  input[type=range] { flex: 1; accent-color: var(--accent); }
+  /* ── Plotly container ── */
+  #plotly-surface { width: 100%; height: 520px; border-radius: 8px;
+                    border: 1px solid var(--border); }
+  .surface-controls { display: flex; gap: 1rem; flex-wrap: wrap;
+                      align-items: flex-end; margin-bottom: .8rem; }
+  .surface-controls > div { display: flex; flex-direction: column; gap: .3rem; }
 
   /* ── loading / error ── */
   .loading { color: var(--muted); font-size: .85rem; padding: 1rem 0;
-              animation: pulse 1.4s ease-in-out infinite; }
+             animation: pulse 1.4s ease-in-out infinite; }
   @keyframes pulse { 0%,100%{opacity:.4} 50%{opacity:1} }
   .error { color: var(--k); font-size: .85rem; padding: .6rem;
            background: #450a0a; border: 1px solid #991b1b; border-radius: 6px; }
+  .ok-msg { color: var(--c); font-size: .8rem; padding: .4rem .7rem;
+            background: #052e16; border: 1px solid #166534; border-radius: 4px; }
 
   .section-title { font-size: .8rem; color: var(--muted); text-transform: uppercase;
                    letter-spacing: .08em; margin: 1.2rem 0 .6rem; }
@@ -130,9 +142,17 @@
                  border-radius: 8px; padding: .9rem 1rem; font-size: .85rem;
                  line-height: 1.6; color: var(--text); }
 
-  /* ── api key ── */
-  .api-row { display: flex; gap: .6rem; align-items: center; margin-bottom: 1rem; }
-  .api-row input { max-width: 340px; }
+  /* ── thermo info strip ── */
+  .thermo-strip { display: flex; gap: .6rem; flex-wrap: wrap; margin: .6rem 0; }
+  .thermo-pill { background: var(--bg3); border: 1px solid var(--border);
+                 border-radius: 20px; padding: .2rem .7rem; font-size: .75rem;
+                 color: var(--muted); }
+  .thermo-pill span { color: var(--text); font-weight: 700; }
+
+  /* ── ground state box ── */
+  .gs-box { background: var(--bg2); border: 1px solid var(--border);
+            border-radius: 8px; padding: .8rem 1rem; margin-top: .6rem; }
+  .gs-box .gs-energy { font-size: 1.3rem; font-weight: 700; color: var(--c); }
 </style>
 </head>
 <body>
@@ -140,81 +160,110 @@
 <header>
   <h1>MPC</h1>
   <span>Metastable Propositional Calculus</span>
-  <div class="badge">v0.1</div>
+  <div class="badge">v0.2</div>
 </header>
 
 <nav>
-  <button class="active" onclick="switchTab('analyse')">Analyse text</button>
-  <button onclick="switchTab('claims')">Read claims</button>
-  <button onclick="switchTab('landscape')">Energy landscape</button>
-  <button onclick="switchTab('matrix')">Compatibility matrix</button>
-  <button onclick="switchTab('budget')">Budget calculator</button>
-  <button onclick="switchTab('heatmap')">Historical Heatmap</button>
-  <button onclick="switchTab('about')">About</button>
+  <button class="active" onclick="switchTab('analyse',this)">Analyse text</button>
+  <button onclick="switchTab('claims',this)">Read claims</button>
+  <button onclick="switchTab('surface3d',this)">3D Free Energy</button>
+  <button onclick="switchTab('landscape',this)">Energy landscape</button>
+  <button onclick="switchTab('matrix',this)">Compatibility matrix</button>
+  <button onclick="switchTab('budget',this)">Budget calculator</button>
+  <button onclick="switchTab('heatmap',this)">Historical Heatmap</button>
+  <button onclick="switchTab('about',this)">About</button>
 </nav>
 
-<!-- ═══════════════════════════════════════════════════════ TAB: analyse ══ -->
-<div id="tab-analyse" class="tab active">
-  <div class="api-row">
-    <label style="white-space:nowrap;margin:0">API key</label>
-    <input type="text" id="api-key" placeholder="sk-ant-…" autocomplete="off">
-  </div>
+<!-- ═══════════════════════════════ SHARED MODEL SELECTOR (injected per tab) -->
+<!-- rendered by buildModelRow() -->
 
+<!-- ══════════════════════════════════════════════ TAB: analyse ══ -->
+<div id="tab-analyse" class="tab active">
+  <div id="model-row-analyse"></div>
   <label>Passage to analyse</label>
   <textarea id="analyse-input" placeholder="Paste any text — argument, paper abstract, policy statement …"></textarea>
   <button class="run" id="btn-analyse" onclick="runAnalyse()">Analyse →</button>
-
   <div id="analyse-out"></div>
 </div>
 
-<!-- ════════════════════════════════════════════════════════ TAB: claims ══ -->
+<!-- ══════════════════════════════════════════════ TAB: claims ══ -->
 <div id="tab-claims" class="tab">
-  <div class="api-row">
-    <label style="white-space:nowrap;margin:0">API key</label>
-    <input type="text" id="api-key-claims" placeholder="sk-ant-…" autocomplete="off">
-  </div>
-
+  <div id="model-row-claims"></div>
   <label>Claims (one per line)</label>
   <textarea id="claims-input" placeholder="All ravens are black.&#10;Some ravens have been observed to be albino.&#10;Observation is the only valid source of knowledge."></textarea>
   <button class="run" id="btn-claims" onclick="runClaims()">Classify →</button>
-
   <div id="claims-out"></div>
 </div>
 
-<!-- ══════════════════════════════════════════════════════ TAB: landscape ══ -->
+<!-- ══════════════════════════════════════════════ TAB: 3D surface ══ -->
+<div id="tab-surface3d" class="tab">
+  <p style="font-size:.85rem;color:var(--muted);margin-bottom:1rem">
+    Run an analysis first, then return here. The surface plots free energy F(T, E*)
+    across temperature and budget — computed from the QuTiP / classical partition function.
+    The N_max contour (Theorem 6.1) is overlaid in white.
+  </p>
+  <div class="surface-controls">
+    <div>
+      <label>Temperature range (k_B T)</label>
+      <div style="display:flex;gap:.4rem">
+        <input type="number" id="T-min" value="0.2" step="0.1" min="0.05" style="width:70px">
+        <span style="align-self:center;color:var(--muted)">–</span>
+        <input type="number" id="T-max" value="5"   step="0.5" min="0.1"  style="width:70px">
+      </div>
+    </div>
+    <div>
+      <label>E* range (k_B T)</label>
+      <div style="display:flex;gap:.4rem">
+        <input type="number" id="E-min" value="2"  step="1" min="1"  style="width:70px">
+        <input type="number" id="E-max" value="40" step="5" min="5"  style="width:70px">
+      </div>
+    </div>
+    <div>
+      <label>Grid resolution</label>
+      <select id="grid-res">
+        <option value="15">15×15 (fast)</option>
+        <option value="25" selected>25×25</option>
+        <option value="40">40×40 (slow)</option>
+      </select>
+    </div>
+    <button class="run" onclick="runSurface3D()" style="margin-top:0">Compute surface →</button>
+  </div>
+  <div id="plotly-surface"></div>
+  <div id="surface-out" style="margin-top:.6rem"></div>
+</div>
+
+<!-- ══════════════════════════════════════════════ TAB: landscape ══ -->
 <div id="tab-landscape" class="tab">
   <p style="font-size:.85rem;color:var(--muted);margin-bottom:1rem">
-    Run an analysis first (Analyse text tab), then return here to explore the energy landscape.
-    Each well represents a hypothesis; depth = barrier height; width ≈ holding cost.
-    The budget slider depletes the system's E* — watch suspended wells collapse.
+    Run an analysis first. Each well = one hypothesis; depth = ΔE barrier;
+    particle = current state. Budget slider collapses suspended wells.
   </p>
-
-  <div class="landscape-controls">
-    <div class="slider-wrap">
-      <label>E* budget</label>
+  <div style="display:flex;gap:1rem;align-items:center;margin-bottom:.8rem;flex-wrap:wrap">
+    <div style="display:flex;align-items:center;gap:.5rem;flex:1">
+      <label style="margin:0;white-space:nowrap">E* budget</label>
       <input type="range" id="budget-slider" min="0" max="20" step="0.1" value="20"
-             oninput="updateLandscape()">
+             oninput="updateLandscape()" style="flex:1;accent-color:var(--accent)">
       <span id="budget-val" style="font-size:.85rem;min-width:3ch">20</span>
     </div>
-    <div class="slider-wrap">
-      <label>Temperature</label>
+    <div style="display:flex;align-items:center;gap:.5rem;flex:1">
+      <label style="margin:0;white-space:nowrap">Temperature</label>
       <input type="range" id="temp-slider" min="0.1" max="5" step="0.1" value="1"
-             oninput="updateLandscape()">
+             oninput="updateLandscape()" style="flex:1;accent-color:var(--accent)">
       <span id="temp-val" style="font-size:.85rem;min-width:3ch">1.0</span>
     </div>
   </div>
-
-  <canvas id="landscape-canvas" height="320"></canvas>
-  <div id="landscape-legend" style="display:flex;gap:1rem;margin-top:.6rem;font-size:.75rem;flex-wrap:wrap">
+  <canvas id="landscape-canvas" height="320"
+    style="width:100%;border-radius:8px;display:block;border:1px solid var(--border);background:var(--bg2)"></canvas>
+  <div style="display:flex;gap:1rem;margin-top:.6rem;font-size:.75rem;flex-wrap:wrap">
     <span><span class="chip chip-c">c</span> committed</span>
     <span><span class="chip chip-s">s</span> suspended</span>
     <span><span class="chip chip-k">k</span> conflict</span>
     <span><span class="chip chip-r">r</span> reset</span>
-    <span style="color:var(--muted)">Well depth = ΔE (barrier height in k_BT units)</span>
+    <span style="color:var(--muted)">Well depth = ΔE (barrier height in k_BT)</span>
   </div>
 </div>
 
-<!-- ════════════════════════════════════════════════════════ TAB: matrix ══ -->
+<!-- ══════════════════════════════════════════════ TAB: matrix ══ -->
 <div id="tab-matrix" class="tab">
   <p style="font-size:.85rem;color:var(--muted);margin-bottom:1rem">
     Run an analysis to populate the compatibility matrix.
@@ -222,146 +271,229 @@
   <div id="matrix-out"></div>
 </div>
 
-<!-- ════════════════════════════════════════════════════════ TAB: budget ══ -->
+<!-- ══════════════════════════════════════════════ TAB: budget ══ -->
 <div id="tab-budget" class="tab">
   <p style="font-size:.85rem;color:var(--muted);margin-bottom:1rem">
-    Theorem 6.1 bound: N_max = O(√(2E* / α ε_min d_avg)).
-    No API call required.
+    Theorem 6.1 bound: N_max = O(√(2E* / α ε_min d_avg)). No API call required.
   </p>
-
   <div class="grid2" style="max-width:560px">
-    <div>
-      <label>N (hypothesis count)</label>
-      <input type="number" id="b-N" value="8" min="1">
-    </div>
-    <div>
-      <label>d_avg (avg constraint degree)</label>
-      <input type="number" id="b-davg" value="2.5" step="0.1" min="0">
-    </div>
-    <div>
-      <label>ε_min (min frustration, k_BT)</label>
-      <input type="number" id="b-emin" value="1.2" step="0.1" min="0">
-    </div>
-    <div>
-      <label>α (substrate efficiency)</label>
-      <input type="number" id="b-alpha" value="1.0" step="0.05" min="0.01" max="1">
-    </div>
-    <div>
-      <label>E* (budget, k_BT)</label>
-      <input type="number" id="b-estar" value="20" min="1">
-    </div>
+    <div><label>N (hypothesis count)</label>
+         <input type="number" id="b-N" value="8" min="1"></div>
+    <div><label>d_avg (avg constraint degree)</label>
+         <input type="number" id="b-davg" value="2.5" step="0.1" min="0"></div>
+    <div><label>ε_min (min frustration, k_BT)</label>
+         <input type="number" id="b-emin" value="1.2" step="0.1" min="0"></div>
+    <div><label>α (substrate efficiency)</label>
+         <input type="number" id="b-alpha" value="1.0" step="0.05" min="0.01" max="1"></div>
+    <div><label>E* (budget, k_BT)</label>
+         <input type="number" id="b-estar" value="20" min="1"></div>
   </div>
   <button class="run" onclick="runBudget()" style="margin-top:.8rem">Calculate →</button>
-
   <div id="budget-out" style="margin-top:1.2rem"></div>
 </div>
 
-<!-- ═══════════════════════════════════════════════════════════ TAB: about ══ -->
+<!-- ══════════════════════════════════════════════ TAB: heatmap ══ -->
 <div id="tab-heatmap" class="tab">
-  <div class="api-row">
-    <label style="white-space:nowrap;margin:0">API key</label>
-    <input type="text" id="api-key-heatmap" placeholder="sk-ant-…" autocomplete="off">
-  </div>
+  <div id="model-row-heatmap"></div>
   <p style="font-size:.85rem;color:var(--muted);margin-bottom:1rem">
-    Evaluate a sequence of reasoning steps to observe how the thermodynamic cost of deletion (η) 
-    accumulates over time as hypotheses become historically embedded.
+    Evaluate a sequence of reasoning steps to observe how deletion cost (η)
+    accumulates as hypotheses become historically embedded.
   </p>
   <label>Reasoning Sequence (separate steps with a blank line)</label>
   <textarea id="heatmap-input" placeholder="Step 1: The system temperature is rising.&#10;&#10;Step 2: If temperature rises, pressure increases.&#10;&#10;Step 3: The sensor is faulty. Temperature is not rising."></textarea>
   <button class="run" id="btn-heatmap" onclick="runHeatmap()">Generate Heatmap →</button>
   <div id="heatmap-out" style="margin-top:1.2rem"></div>
 </div>
+
+<!-- ══════════════════════════════════════════════ TAB: about ══ -->
 <div id="tab-about" class="tab">
   <div class="summary-box" style="max-width:680px;line-height:1.8">
     <p style="margin-bottom:.8rem">
-      <strong>Metastable Propositional Calculus (MPC)</strong> is a four-valued
-      logical system grounded in non-equilibrium thermodynamics.  Where Boolean
-      logic treats truth as substrate-independent, MPC treats it as relational:
-      a property of the relationship between a proposition and the physical system
-      realising it under finite energetic and temporal budgets.
+      <strong>MPC v0.2</strong> — Metastable Propositional Calculus with thermodynamic
+      backends (QuTiP partition function, NetKet spin-glass solver), multi-backend
+      model routing (Ollama · Anthropic · Google), and 3-D Plotly free-energy surfaces.
     </p>
     <p style="margin-bottom:.8rem">Truth values:</p>
-    <p style="margin-bottom:.4rem"><span class="chip chip-c">c</span> &nbsp;<strong>Committed</strong> — deep potential minimum.  ΔE ≫ k_BT.</p>
-    <p style="margin-bottom:.4rem"><span class="chip chip-s">s</span> &nbsp;<strong>Suspended</strong> — shallow minimum.  Active maintenance required.</p>
-    <p style="margin-bottom:.4rem"><span class="chip chip-k">k</span> &nbsp;<strong>Conflict</strong> — no satisfying configuration.  Structurally informative defect.</p>
-    <p style="margin-bottom:1rem"><span class="chip chip-r">r</span> &nbsp;<strong>Reset</strong> — zero potential.  Maximally entropic prior.</p>
+    <p style="margin-bottom:.4rem"><span class="chip chip-c">c</span> &nbsp;<strong>Committed</strong> — deep minimum. ΔE ≫ k_BT.</p>
+    <p style="margin-bottom:.4rem"><span class="chip chip-s">s</span> &nbsp;<strong>Suspended</strong> — shallow minimum. Active maintenance required.</p>
+    <p style="margin-bottom:.4rem"><span class="chip chip-k">k</span> &nbsp;<strong>Conflict</strong> — no satisfying configuration. Structurally informative defect.</p>
+    <p style="margin-bottom:1rem"><span class="chip chip-r">r</span> &nbsp;<strong>Reset</strong> — zero potential. Maximally entropic prior.</p>
     <p style="margin-bottom:.8rem">
-      <strong>Theorem 6.1</strong>: the maximum size of any simultaneously
-      realisable hypothesis set is bounded by
-      N_max = O(√(2E*/αε_min d_avg)).
+      <strong>Theorem 6.1:</strong> N_max = O(√(2E*/αε_min d_avg))<br>
+      <strong>Free energy:</strong> F = −kT ln Z  (QuTiP exact or classical approx)<br>
+      <strong>Ground state:</strong> solved via NetKet ED / brute force / greedy
     </p>
     <p style="color:var(--muted);font-size:.8rem">
       MCP tools: <code>compile_text</code> · <code>read_claims</code> · <code>budget_estimate</code><br>
-      Source: <code>mpc-server</code> entry point · HTTP UI on localhost:7771
+      HTTP UI: <code>localhost:7771</code> · Source entry: <code>mpc-server</code>
     </p>
   </div>
 </div>
 
 <script>
-// ── state ────────────────────────────────────────────────────────────────────
-let lastResult = null;   // MPCResult JSON from most recent compile
+//  State & plumbing
+let lastResult = null;
+let _modelCatalogue = { ollama: [], anthropic: [], google: [] };
 
-// ── tab switching ────────────────────────────────────────────────────────────
-function switchTab(name) {
+// ── Tab switching
+function switchTab(name, btn) {
   document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
   document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
   document.getElementById('tab-' + name).classList.add('active');
-  event.currentTarget.classList.add('active');
+  if (btn) btn.classList.add('active');
   if (name === 'landscape' && lastResult) updateLandscape();
 }
 
-// ── API plumbing ─────────────────────────────────────────────────────────────
-function apiKey() {
-  return document.getElementById('api-key').value ||
-         document.getElementById('api-key-claims').value || '';
-}
-
+// ── Server calls
 async function callServer(payload) {
-  // Try local MCP server proxy first, fall back to direct Anthropic
   const r = await fetch('http://localhost:7771/', {
-    method: 'POST',
+    method:  'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ...payload, api_key: apiKey() }),
+    body:    JSON.stringify(enrichPayload(payload)),
   });
   if (!r.ok) throw new Error(await r.text());
   return r.json();
 }
 
-// ── helpers ──────────────────────────────────────────────────────────────────
-const COLORS = { c: '#4ade80', s: '#facc15', k: '#f87171', r: '#94a3b8' };
-const NAMES  = { c: 'Committed', s: 'Suspended', k: 'Conflict', r: 'Reset' };
-
-function chip(p) {
-  return `<span class="chip chip-${p}">${p}</span>`;
+function enrichPayload(payload) {
+  const model = getSelectedModel();
+  const key   = getApiKey(model);
+  return { ...payload, model, api_key: key };
 }
 
-function phaseChip(phase) {
-  return `<span class="chip chip-${phase}">${NAMES[phase]}</span>`;
+// ── Model catalogue
+async function loadModels() {
+  try {
+    const r = await fetch('http://localhost:7771/models');
+    if (r.ok) _modelCatalogue = await r.json();
+  } catch {}
+  buildAllModelRows();
 }
 
-function setLoading(el, msg='Analysing…') {
-  el.innerHTML = `<p class="loading">${msg}</p>`;
+function getSelectedModel() {
+  // Use whichever selector is visible (all share same value via sync)
+  const sel = document.querySelector('.model-select');
+  return sel ? sel.value : 'claude-sonnet-4-6';
 }
 
-function setError(el, msg) {
-  el.innerHTML = `<div class="error">⚠ ${msg}</div>`;
+function backendFor(model) {
+  if (_modelCatalogue.ollama.some(m => m === model || m.startsWith(model.split(':')[0])))
+    return 'ollama';
+  if (model.toLowerCase().startsWith('gemini')) return 'google';
+  return 'anthropic';
 }
 
-// ── ANALYSE TAB ──────────────────────────────────────────────────────────────
+function getApiKey(model) {
+  const backend = backendFor(model);
+  if (backend === 'ollama') return '';
+  if (backend === 'google') return document.getElementById('key-google')?.value || '';
+  return document.getElementById('key-anthropic')?.value || '';
+}
+
+function buildModelRow(containerId) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+
+  // Build <optgroup> options
+  const oGroup = _modelCatalogue.ollama.length
+    ? `<optgroup label="🖥 Local (Ollama)">${_modelCatalogue.ollama.map(m =>
+        `<option value="${m}">${m}</option>`).join('')}</optgroup>` : '';
+  const aGroup = `<optgroup label="☁ Anthropic">${_modelCatalogue.anthropic.map(m =>
+    `<option value="${m}" ${m==='claude-sonnet-4-6'?'selected':''}>${m}</option>`).join('')}</optgroup>`;
+  const gGroup = `<optgroup label="☁ Google">${_modelCatalogue.google.map(m =>
+    `<option value="${m}">${m}</option>`).join('')}</optgroup>`;
+
+  container.innerHTML = `
+    <div class="model-row">
+      <div>
+        <label>Model</label>
+        <select class="model-select" onchange="onModelChange(this)">
+          ${oGroup}${aGroup}${gGroup}
+        </select>
+      </div>
+      <span class="backend-badge backend-anthropic" id="badge-${containerId}">Anthropic</span>
+      <div class="api-group" id="key-group-${containerId}">
+        <div style="flex:1">
+          <label id="key-label-${containerId}">Anthropic API key</label>
+          <input type="password" class="key-anthropic" id="key-anthropic"
+                 placeholder="sk-ant-…" autocomplete="off"
+                 oninput="syncKeys(this,'anthropic')"
+                 onblur="maybeSaveKey(this,'ANTHROPIC_API_KEY')">
+        </div>
+        <div style="flex:1" id="google-key-group-${containerId}" style="display:none">
+          <label>Google API key</label>
+          <input type="password" class="key-google" id="key-google"
+                 placeholder="AIza…" autocomplete="off"
+                 oninput="syncKeys(this,'google')"
+                 onblur="maybeSaveKey(this,'GOOGLE_API_KEY')">
+        </div>
+      </div>
+    </div>`;
+}
+
+function buildAllModelRows() {
+  buildModelRow('model-row-analyse');
+  buildModelRow('model-row-claims');
+  buildModelRow('model-row-heatmap');
+}
+
+function onModelChange(sel) {
+  // Sync all selects to same value
+  document.querySelectorAll('.model-select').forEach(s => s.value = sel.value);
+  const backend = backendFor(sel.value);
+  // Update badges
+  document.querySelectorAll('[id^="badge-"]').forEach(b => {
+    b.className = `backend-badge backend-${backend}`;
+    b.textContent = {ollama:'Ollama',anthropic:'Anthropic',google:'Google'}[backend];
+  });
+  // Show/hide key fields
+  document.querySelectorAll('.model-row').forEach(row => {
+    const ag = row.querySelector('[id^="key-group-"]');
+    if (!ag) return;
+    if (backend === 'ollama') { ag.style.display = 'none'; return; }
+    ag.style.display = '';
+    const label = ag.querySelector('[id^="key-label-"]');
+    if (label) label.textContent = backend === 'google' ? 'Google API key' : 'Anthropic API key';
+  });
+}
+
+function syncKeys(input, type) {
+  document.querySelectorAll(`.key-${type}`).forEach(el => el.value = input.value);
+}
+
+async function maybeSaveKey(input, keyName) {
+  if (!input.value || input.value.length < 10) return;
+  try {
+    await fetch('http://localhost:7771/setenv', {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({ key_name: keyName, key_value: input.value }),
+    });
+  } catch {}
+}
+
+//  Helpers
+const COLORS = { c:'#4ade80', s:'#facc15', k:'#f87171', r:'#94a3b8' };
+const NAMES  = { c:'Committed', s:'Suspended', k:'Conflict', r:'Reset' };
+
+function chip(p)      { return `<span class="chip chip-${p}">${p}</span>`; }
+function phaseChip(p) { return `<span class="chip chip-${p}">${NAMES[p]}</span>`; }
+function setLoading(el, msg='Analysing…') { el.innerHTML=`<p class="loading">${msg}</p>`; }
+function setError(el, msg)   { el.innerHTML=`<div class="error">⚠ ${msg}</div>`; }
+
+//  ANALYSE TAB
 async function runAnalyse() {
   const text = document.getElementById('analyse-input').value.trim();
   if (!text) return;
-  const out  = document.getElementById('analyse-out');
-  const btn  = document.getElementById('btn-analyse');
+  const out = document.getElementById('analyse-out');
+  const btn = document.getElementById('btn-analyse');
   btn.disabled = true;
   setLoading(out);
-
   try {
-    const data = await callServer({ action: 'compile', text });
+    const data = await callServer({ action:'compile', text });
     lastResult = data;
     renderAnalyse(data, out);
-    // Sync api key across tabs
-    document.getElementById('api-key-claims').value = apiKey();
+    renderMatrix(data, document.getElementById('matrix-out'));
   } catch(e) {
     setError(out, e.message);
   } finally { btn.disabled = false; }
@@ -372,11 +504,43 @@ function renderAnalyse(d, out) {
   const bud = d.budget;
   const pct = Math.round(em.budget_utilization * 100);
   const barColor = pct > 80 ? 'var(--k)' : pct > 50 ? 'var(--s)' : 'var(--accent)';
+  const gs  = d.ground_state;
+
+  // ── thermodynamic pills ────────────────────────────────────────────────────
+  const thermoHtml = `
+    <div class="thermo-strip">
+      <div class="thermo-pill">Z = <span>${em.partition_function?.toFixed ? em.partition_function.toFixed(3) : em.partition_function}</span></div>
+      <div class="thermo-pill">F = <span>${em.free_energy} k_BT</span></div>
+      <div class="thermo-pill">S = <span>${em.entropy}</span></div>
+      <div class="thermo-pill">⟨E⟩ = <span>${em.thermal_energy} k_BT</span></div>
+      <div class="thermo-pill">backend: <span>${em.thermo_backend}</span></div>
+      <div class="thermo-pill">model: <span>${d.model_used || '—'}</span></div>
+    </div>`;
+
+// ── ground state ──────────────────────────────────────────────────────────
+  let gsHtml = '';
+  if (gs) {
+    const stableList = gs.stable_ids.join(', ') || 'none';
+    gsHtml = `
+      <p class="section-title">Spin-glass ground state (${gs.backend})</p>
+      <div class="gs-box">
+        <div class="gs-energy">${gs.energy.toFixed(3)} k_BT</div>
+        <div style="font-size:.8rem;color:var(--muted);margin-top:.3rem">
+          Ground-state energy · stable hypothesis subset: <strong style="color:var(--c)">${stableList}</strong>
+        </div>
+        <div style="font-size:.75rem;color:var(--muted);margin-top:.4rem">
+          ${gs.config.map((s,i) => `${d.hypotheses[i]?.id || i}: ${s===1?'↑':'↓'}`).join('  ')}
+        </div>
+        <div style="font-size:.7rem;color:var(--muted);margin-top:.6rem;font-style:italic">
+          Note: This ground state represents a purely topological Ising-energy minimum. A stable subset may still contain 'k-phase' conflict states if they form a low-frustration internal cluster. It is not a guarantee of thermodynamic feasibility.
+        </div>
+      </div>`;
+  }
 
   let html = `
     <p class="section-title">Summary</p>
     <div class="summary-box">${d.analytical_summary}</div>
-
+    ${thermoHtml}
     <p class="section-title">Energy model</p>
     <div style="display:flex;gap:1rem;flex-wrap:wrap;margin-bottom:.8rem">
       <div class="stat-box">
@@ -387,18 +551,17 @@ function renderAnalyse(d, out) {
         </div>
       </div>
       <div class="stat-box">
-        <div class="val">${em.total_load.toFixed(2)}</div>
-        <div class="lbl">total load (k_BT)</div>
+        <div class="val">${em.free_energy} k_BT</div>
+        <div class="lbl">free energy F = −kT ln Z</div>
       </div>
       <div class="stat-box">
         <div class="val">${phaseChip(em.dominant_phase)}</div>
         <div class="lbl">dominant phase</div>
       </div>
       <div class="stat-box">
-        <div class="val" style="color:${bud.margin > 0 ? 'var(--c)':'var(--k)'}">
-          ${bud.N_max === Infinity ? '∞' : bud.N_max.toFixed(1)}
-        </div>
-        <div class="lbl">N_max (Theorem 6.1 bound)</div>
+        <div class="val" style="color:${bud.margin>0?'var(--c)':'var(--k)'}">
+          ${bud.N_max != null ? bud.N_max.toFixed(1) : '∞'}</div>
+        <div class="lbl">N_max (Theorem 6.1)</div>
       </div>
     </div>`;
 
@@ -407,6 +570,8 @@ function renderAnalyse(d, out) {
       ⚡ Conflict states: ${d.k_states.join(', ')} — intellectual work remains undone.
     </div>`;
   }
+
+  html += gsHtml;
 
   html += `<p class="section-title">Hypotheses (${d.hypotheses.length})</p>`;
   for (const h of d.hypotheses) {
@@ -429,24 +594,20 @@ function renderAnalyse(d, out) {
         <div>${chip(h.phase)}</div>
       </div>`;
   }
-
   out.innerHTML = html;
-
-  // Sync matrix tab
-  renderMatrix(d, document.getElementById('matrix-out'));
 }
 
-// ── CLAIMS TAB ───────────────────────────────────────────────────────────────
+//  CLAIMS TAB
 async function runClaims() {
-  const raw = document.getElementById('claims-input').value;
-  const claims = raw.split('\n').map(s => s.trim()).filter(Boolean);
+  const raw    = document.getElementById('claims-input').value;
+  const claims = raw.split('\n').map(s=>s.trim()).filter(Boolean);
   if (!claims.length) return;
   const out = document.getElementById('claims-out');
   const btn = document.getElementById('btn-claims');
   btn.disabled = true;
   setLoading(out, 'Classifying claims…');
   try {
-    const data = await callServer({ action: 'read_claims', claims });
+    const data = await callServer({ action:'read_claims', claims });
     let html = `<p class="section-title">Phase assignments</p>`;
     for (const item of data) {
       html += `
@@ -464,268 +625,290 @@ async function runClaims() {
   } finally { btn.disabled = false; }
 }
 
-// ── MATRIX TAB ───────────────────────────────────────────────────────────────
+//  MATRIX TAB
 function renderMatrix(d, out) {
   const hs = d.hypotheses;
   if (!hs.length) { out.innerHTML = ''; return; }
-  const ids = hs.map(h => h.id);
-
-  // Build lookup
+  const ids = hs.map(h=>h.id);
   const lookup = {};
   for (const e of d.compatibility_matrix) {
     lookup[`${e.hi}|${e.hj}`] = e;
     lookup[`${e.hj}|${e.hi}`] = e;
   }
-
   let html = `<div class="matrix-wrap"><table><tr><th></th>`;
   for (const id of ids) html += `<th>${id}</th>`;
   html += '</tr>';
-
   for (const ri of ids) {
     html += `<tr><th>${ri}</th>`;
     for (const ci of ids) {
-      if (ri === ci) { html += `<td style="background:var(--bg3)">—</td>`; continue; }
+      if (ri===ci) { html+=`<td style="background:var(--bg3)">—</td>`; continue; }
       const e = lookup[`${ri}|${ci}`];
-      if (!e) { html += `<td style="color:var(--muted)">—</td>`; continue; }
-      const cls = e.compatible ? 'compat' : 'incompat';
+      if (!e)    { html+=`<td style="color:var(--muted)">—</td>`; continue; }
+      const cls = e.compatible ? 'compat':'incompat';
       html += `<td class="${cls}" title="ε=${e.epsilon} | ${NAMES[e.joint_phase]}">
-        ${chip(e.joint_phase)} ${e.epsilon.toFixed(1)}
-      </td>`;
+        ${chip(e.joint_phase)} ${e.epsilon.toFixed(1)}</td>`;
     }
     html += '</tr>';
   }
   html += '</table></div>';
   html += `<p style="font-size:.75rem;color:var(--muted);margin-top:.6rem">
-    Cell: joint phase · ε_ij frustration (k_BT).  Green = compatible, red = conflict.
-  </p>`;
+    Cell: joint phase · ε_ij frustration (k_BT). Green = compatible, red = conflict.</p>`;
   out.innerHTML = html;
 }
 
-// ── BUDGET TAB ───────────────────────────────────────────────────────────────
+//  BUDGET TAB
 async function runBudget() {
   const N      = parseFloat(document.getElementById('b-N').value);
   const d_avg  = parseFloat(document.getElementById('b-davg').value);
   const e_min  = parseFloat(document.getElementById('b-emin').value);
   const alpha  = parseFloat(document.getElementById('b-alpha').value);
   const e_star = parseFloat(document.getElementById('b-estar').value);
-  const out = document.getElementById('budget-out');
+  const out    = document.getElementById('budget-out');
   setLoading(out, 'Computing…');
   try {
     const data = await callServer({
-      action: 'budget_estimate', N, d_avg, epsilon_min: e_min, alpha, E_star: e_star,
+      action:'budget_estimate', N, d_avg, epsilon_min:e_min, alpha, E_star:e_star,
     });
     const margin = data.margin;
-    const marginColor = margin > 5 ? 'var(--c)' : margin > 0 ? 'var(--s)' : 'var(--k)';
+    const mc = margin>5?'var(--c)': margin>0?'var(--s)':'var(--k)';
     out.innerHTML = `
       <div style="display:flex;gap:1rem;flex-wrap:wrap;margin-bottom:1rem">
         <div class="stat-box">
-          <div class="val">${typeof data.N_max === 'number' ? data.N_max.toFixed(1) : data.N_max}</div>
-          <div class="lbl">N_max (Theorem 6.1 bound)</div>
+          <div class="val">${typeof data.N_max === 'number' ? data.N_max.toFixed(1) : '∞'}</div>
+          <div class="lbl">N_max (Theorem 6.1)</div>
         </div>
         <div class="stat-box">
-          <div class="val" style="color:${marginColor}">
-            ${typeof margin === 'number' ? (margin > 0 ? '+' : '') + margin.toFixed(1) : '∞'}
+          <div class="val" style="color:${mc}">
+            ${typeof margin==='number'?(margin>0?'+':'')+margin.toFixed(1):'∞'}
           </div>
           <div class="lbl">margin (N_max − N)</div>
         </div>
       </div>
       <div class="summary-box">${data.interpretation}</div>`;
-  } catch(e) {
-    setError(out, e.message);
-  }
+  } catch(e) { setError(out, e.message); }
 }
 
-// ── ENERGY LANDSCAPE TAB ─────────────────────────────────────────────────────
+//  3D SURFACE TAB
+async function runSurface3D() {
+  const out = document.getElementById('surface-out');
+  if (!lastResult) {
+    setError(out, 'Run an analysis first (Analyse text tab).');
+    return;
+  }
+  setLoading(out, 'Computing free-energy surface…');
+  const nGrid = parseInt(document.getElementById('grid-res').value);
+  try {
+    const payload = {
+      action: 'free_energy_surface',
+      text:   lastResult.source_text || '',   // reuse cached text
+      n_T:    nGrid,
+      n_E:    nGrid,
+      T_min:  parseFloat(document.getElementById('T-min').value),
+      T_max:  parseFloat(document.getElementById('T-max').value),
+      E_min:  parseFloat(document.getElementById('E-min').value),
+      E_max:  parseFloat(document.getElementById('E-max').value),
+    };
+    // If we already have the epsilon matrix from lastResult, pass it directly
+    const d     = lastResult;
+    const hyps  = d.hypotheses;
+    const N     = hyps.length;
+    const ids   = hyps.map(h=>h.id);
+    const idx   = {};  ids.forEach((id,i) => idx[id]=i);
+    const mat   = Array.from({length:N}, ()=>new Array(N).fill(0));
+    for (const e of d.compatibility_matrix) {
+      if (e.hi in idx && e.hj in idx) {
+        mat[idx[e.hi]][idx[e.hj]] = e.epsilon;
+        mat[idx[e.hj]][idx[e.hi]] = e.epsilon;
+      }
+    }
+    const surfData = await callServer({
+      action: 'free_energy_surface',
+      epsilon_matrix: mat,
+      N,
+      n_T: nGrid,
+      n_E: nGrid,
+    });
+    renderSurface3D(surfData);
+    out.innerHTML = '';
+  } catch(e) { setError(out, e.message); }
+}
+
+function renderSurface3D(s) {
+  const Ts      = s.T;
+  const Es      = s.E_star;
+  const F_grid  = s.F;
+  const N_grid  = s.N_max;
+
+  // F surface
+  const surfaceTrace = {
+    type: 'surface',
+    x: Es, y: Ts, z: F_grid,
+    colorscale: [
+      [0,   '#4ade80'],
+      [0.4, '#6366f1'],
+      [0.7, '#facc15'],
+      [1,   '#f87171'],
+    ],
+    opacity: 0.9,
+    colorbar: { title: 'F (k_BT)', tickfont: { color:'#e2e6f0' }, titlefont: { color:'#e2e6f0' } },
+    name: 'Free energy F(T, E*)',
+    hovertemplate: 'E*=%{x:.1f}<br>T=%{y:.2f}<br>F=%{z:.3f} k_BT<extra></extra>',
+  };
+
+  // N_max contour overlay
+  const nMaxTrace = {
+    type: 'surface',
+    x: Es, y: Ts,
+    z: N_grid.map(row => row.map(v => Math.min(v, 30))),
+    opacity: 0.35,
+    colorscale: [[0,'#ffffff30'],[1,'#ffffffcc']],
+    showscale: false,
+    name: 'N_max (Theorem 6.1)',
+    hovertemplate: 'E*=%{x:.1f}<br>T=%{y:.2f}<br>N_max=%{z:.1f}<extra></extra>',
+  };
+
+  const layout = {
+    paper_bgcolor: '#0f1117',
+    plot_bgcolor:  '#0f1117',
+    scene: {
+      xaxis: { title:'E* (k_BT)', color:'#7a82a8', gridcolor:'#2e3250' },
+      yaxis: { title:'Temperature T', color:'#7a82a8', gridcolor:'#2e3250' },
+      zaxis: { title:'F (k_BT)',      color:'#7a82a8', gridcolor:'#2e3250' },
+      bgcolor: '#0f1117',
+      camera: { eye: { x:1.5, y:1.5, z:1 } },
+    },
+    font:   { color:'#e2e6f0', family:"'JetBrains Mono', monospace" },
+    margin: { l:0, r:0, t:40, b:0 },
+    title: { text:'Free Energy F(T, E*) · N_max surface (Theorem 6.1)',
+             font:{ color:'#e2e6f0', size:13 } },
+    legend: { font:{ color:'#e2e6f0' } },
+  };
+
+  Plotly.react('plotly-surface', [surfaceTrace, nMaxTrace], layout, {
+    responsive: true,
+    displayModeBar: true,
+  });
+}
+
+//  LANDSCAPE (canvas)
 function updateLandscape() {
-  const budgetSlider = document.getElementById('budget-slider');
-  const tempSlider   = document.getElementById('temp-slider');
-  document.getElementById('budget-val').textContent = parseFloat(budgetSlider.value).toFixed(1);
-  document.getElementById('temp-val').textContent   = parseFloat(tempSlider.value).toFixed(1);
+  document.getElementById('budget-val').textContent =
+    parseFloat(document.getElementById('budget-slider').value).toFixed(1);
+  document.getElementById('temp-val').textContent =
+    parseFloat(document.getElementById('temp-slider').value).toFixed(1);
   drawLandscape();
 }
 
 function drawLandscape() {
   const canvas = document.getElementById('landscape-canvas');
-  const ctx = canvas.getContext('2d');
-  const W = canvas.width = canvas.offsetWidth;
-  const H = canvas.height = 320;
+  const ctx    = canvas.getContext('2d');
+  const W      = canvas.width = canvas.offsetWidth;
+  const H      = canvas.height = 320;
 
-  // Parse controls
   const budgetFrac = parseFloat(document.getElementById('budget-slider').value) / 20;
   const temperature = parseFloat(document.getElementById('temp-slider').value);
+  const hypotheses  = lastResult ? lastResult.hypotheses : [];
 
-  // If no data, draw placeholder
-  const hypotheses = lastResult ? lastResult.hypotheses : [];
+  ctx.fillStyle = '#0f1117';
+  ctx.fillRect(0,0,W,H);
+
   if (!hypotheses.length) {
-    ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = '#1a1d27';
-    ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = '#7a82a8';
-    ctx.font = '14px monospace';
-    ctx.textAlign = 'center';
+    ctx.fillStyle='#7a82a8'; ctx.font='14px monospace'; ctx.textAlign='center';
     ctx.fillText('Run an analysis to populate the landscape.', W/2, H/2);
     return;
   }
 
-  // Background
-  ctx.fillStyle = '#0f1117';
-  ctx.fillRect(0, 0, W, H);
-
-  // Draw flat ground line
   const groundY = H - 60;
-  ctx.strokeStyle = '#2e3250';
-  ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(0, groundY); ctx.lineTo(W, groundY); ctx.stroke();
+  ctx.strokeStyle='#2e3250'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(0,groundY); ctx.lineTo(W,groundY); ctx.stroke();
 
-  // E* indicator
-  const eStarY = groundY - 80 * budgetFrac;
-  ctx.strokeStyle = '#6366f150';
-  ctx.setLineDash([4, 4]);
-  ctx.beginPath(); ctx.moveTo(0, eStarY); ctx.lineTo(W, eStarY); ctx.stroke();
+  const eStarY = groundY - 80*budgetFrac;
+  ctx.strokeStyle='#6366f150'; ctx.setLineDash([4,4]);
+  ctx.beginPath(); ctx.moveTo(0,eStarY); ctx.lineTo(W,eStarY); ctx.stroke();
   ctx.setLineDash([]);
-  ctx.fillStyle = '#6366f1';
-  ctx.font = '11px monospace';
-  ctx.textAlign = 'left';
-  ctx.fillText(`E* = ${(budgetFrac * 20).toFixed(1)} k_BT`, 8, eStarY - 4);
+  ctx.fillStyle='#6366f1'; ctx.font='11px monospace'; ctx.textAlign='left';
+  ctx.fillText(`E* = ${(budgetFrac*20).toFixed(1)} k_BT`, 8, eStarY-4);
 
-  const N = hypotheses.length;
-  const slotW = W / N;
+  const N    = hypotheses.length;
+  const slotW = W/N;
+  const phaseCols = {c:'#4ade80',s:'#facc15',k:'#f87171',r:'#94a3b8'};
 
-  // COLORS for phases
-  const phaseCols = { c: '#4ade80', s: '#facc15', k: '#f87171', r: '#94a3b8' };
+  for (let i=0; i<N; i++) {
+    const h   = hypotheses[i];
+    const cx  = slotW*i + slotW/2;
+    const holdingCost    = h.holding_cost || 0;
+    const currentBudget  = budgetFrac*20;
+    let   effectivePhase = h.phase;
+    if (h.phase==='s' && holdingCost > currentBudget*0.4) effectivePhase='k';
 
-  for (let i = 0; i < N; i++) {
-    const h = hypotheses[i];
-    const cx = slotW * i + slotW / 2;
+    const barH    = Math.min(h.barrier_height*18, groundY-40);
+    const wellW   = Math.max(slotW*0.55, 30);
+    const wellDepth = effectivePhase==='r' ? 4 : Math.max(barH*0.4, 10);
+    const col     = phaseCols[effectivePhase];
 
-    // Effective phase: if budget is below holding cost, s→k (collapse)
-    const holdingCost = h.holding_cost || 0;
-    const currentBudget = budgetFrac * 20;
-    let effectivePhase = h.phase;
-    if (h.phase === 's' && holdingCost > currentBudget * 0.4) {
-      effectivePhase = 'k';  // suspended well collapses under budget pressure
+    if (effectivePhase==='k') {
+      const glow = ctx.createRadialGradient(cx,groundY,0,cx,groundY,wellW);
+      glow.addColorStop(0,'#f8717130'); glow.addColorStop(1,'transparent');
+      ctx.fillStyle=glow;
+      ctx.beginPath(); ctx.ellipse(cx,groundY,wellW,20,0,0,Math.PI*2); ctx.fill();
     }
 
-    // Well geometry
-    const barH = Math.min(h.barrier_height * 18, groundY - 40);
-    const wellW = Math.max(slotW * 0.55, 30);
-    const wellDepth = effectivePhase === 'r' ? 4 : Math.max(barH * 0.4, 10);
-
-    const col = phaseCols[effectivePhase];
-
-    // Glow for conflict
-    if (effectivePhase === 'k') {
-      const glow = ctx.createRadialGradient(cx, groundY, 0, cx, groundY, wellW);
-      glow.addColorStop(0, '#f8717130');
-      glow.addColorStop(1, 'transparent');
-      ctx.fillStyle = glow;
-      ctx.beginPath();
-      ctx.ellipse(cx, groundY, wellW, 20, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // Draw well walls + bottom
     ctx.beginPath();
-    const wallH = barH;
-    const wl = cx - wellW / 2;
-    const wr = cx + wellW / 2;
-    ctx.moveTo(wl, groundY - wallH);
-    ctx.lineTo(wl, groundY + wellDepth);
-    ctx.quadraticCurveTo(cx, groundY + wellDepth * 1.6, wr, groundY + wellDepth);
-    ctx.lineTo(wr, groundY - wallH);
-    ctx.strokeStyle = col;
-    ctx.lineWidth = effectivePhase === 'k' ? 2 : 1.5;
-    ctx.stroke();
+    const wl=cx-wellW/2, wr=cx+wellW/2;
+    ctx.moveTo(wl, groundY-barH);
+    ctx.lineTo(wl, groundY+wellDepth);
+    ctx.quadraticCurveTo(cx, groundY+wellDepth*1.6, wr, groundY+wellDepth);
+    ctx.lineTo(wr, groundY-barH);
+    ctx.strokeStyle=col; ctx.lineWidth=effectivePhase==='k'?2:1.5; ctx.stroke();
 
-    // Fill the well
-    const gradient = ctx.createLinearGradient(cx, groundY - wallH, cx, groundY + wellDepth);
-    gradient.addColorStop(0, col + '00');
-    gradient.addColorStop(1, col + '22');
-    ctx.fillStyle = gradient;
-    ctx.fill();
+    const grad = ctx.createLinearGradient(cx,groundY-barH,cx,groundY+wellDepth);
+    grad.addColorStop(0,col+'00'); grad.addColorStop(1,col+'22');
+    ctx.fillStyle=grad; ctx.fill();
 
-    // Particle in the well
-    const particleY = groundY + wellDepth * 0.5;
-    const thermalJitter = (Math.random() - 0.5) * temperature * 4;
-    const px = cx + thermalJitter;
-    const py = particleY + thermalJitter * 0.3;
+    const jitter = (Math.random()-.5)*temperature*4;
     ctx.beginPath();
-    ctx.arc(px, py, effectivePhase === 'k' ? 5 : 4, 0, Math.PI * 2);
-    ctx.fillStyle = col;
-    ctx.fill();
+    ctx.arc(cx+jitter, groundY+wellDepth*.5+jitter*.3, effectivePhase==='k'?5:4, 0, Math.PI*2);
+    ctx.fillStyle=col; ctx.fill();
 
-    // Barrier height label on left wall
-    if (effectivePhase !== 'r') {
-      ctx.fillStyle = col + 'cc';
-      ctx.font = '9px monospace';
-      ctx.textAlign = 'right';
-      ctx.fillText(`ΔE=${h.barrier_height.toFixed(1)}`, wl - 2, groundY - wallH + 10);
+    if (effectivePhase!=='r') {
+      ctx.fillStyle=col+'cc'; ctx.font='9px monospace'; ctx.textAlign='right';
+      ctx.fillText(`ΔE=${h.barrier_height.toFixed(1)}`, wl-2, groundY-barH+10);
     }
-
-    // Hypothesis label below
-    ctx.fillStyle = col;
-    ctx.font = '11px monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText(h.id, cx, groundY + 22);
-
-    ctx.fillStyle = '#7a82a8';
-    ctx.font = '9px monospace';
-    ctx.fillText(effectivePhase.toUpperCase(), cx, groundY + 34);
-
-    // Collapsing label
-    if (h.phase === 's' && effectivePhase === 'k') {
-      ctx.fillStyle = '#f87171';
-      ctx.font = '10px monospace';
-      ctx.fillText('collapsed', cx, groundY - wallH - 6);
+    ctx.fillStyle=col; ctx.font='11px monospace'; ctx.textAlign='center';
+    ctx.fillText(h.id, cx, groundY+22);
+    ctx.fillStyle='#7a82a8'; ctx.font='9px monospace';
+    ctx.fillText(effectivePhase.toUpperCase(), cx, groundY+34);
+    if (h.phase==='s' && effectivePhase==='k') {
+      ctx.fillStyle='#f87171'; ctx.font='10px monospace';
+      ctx.fillText('collapsed', cx, groundY-barH-6);
     }
   }
-
-  // Title
-  ctx.fillStyle = '#7a82a8';
-  ctx.font = '10px monospace';
-  ctx.textAlign = 'right';
-  ctx.fillText('Energy landscape · depth = ΔE barrier height · particle = current state', W - 8, H - 8);
+  ctx.fillStyle='#7a82a8'; ctx.font='10px monospace'; ctx.textAlign='right';
+  ctx.fillText('Depth = ΔE barrier · particle = current state', W-8, H-8);
 }
 
-// Animate the landscape slightly
 let _animFrame = null;
 function startLandscapeAnimation() {
   function frame() {
-    const tab = document.getElementById('tab-landscape');
-    if (tab.classList.contains('active') && lastResult) {
+    if (document.getElementById('tab-landscape').classList.contains('active') && lastResult)
       drawLandscape();
-    }
     _animFrame = requestAnimationFrame(frame);
   }
   if (!_animFrame) frame();
 }
 startLandscapeAnimation();
 
-// ── sync API key between tabs ────────────────────────────────────────────────
-document.getElementById('api-key').addEventListener('input', function() {
-  document.getElementById('api-key-claims').value = this.value;
-});
-document.getElementById('api-key-claims').addEventListener('input', function() {
-  document.getElementById('api-key').value = this.value;
-});
-// ── HEATMAP TAB ──────────────────────────────────────────────────────────────
-document.getElementById('api-key-heatmap').addEventListener('input', function() {
-  document.getElementById('api-key').value = this.value;
-});
-
+//  HEATMAP TAB
 async function runHeatmap() {
-  const raw = document.getElementById('heatmap-input').value;
-  // Split on double newlines to separate the sequence into distinct steps
-  const texts = raw.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
+  const raw   = document.getElementById('heatmap-input').value;
+  const texts = raw.split(/\n\s*\n/).map(s=>s.trim()).filter(Boolean);
   if (!texts.length) return;
-  
   const out = document.getElementById('heatmap-out');
   const btn = document.getElementById('btn-heatmap');
   btn.disabled = true;
-  setLoading(out, 'Analyzing sequential historical depth (this takes longer)...');
-  
+  setLoading(out, 'Analysing sequential historical depth…');
   try {
-    const data = await callServer({ action: 'compile_sequence', texts });
+    const data = await callServer({ action:'compile_sequence', texts });
     renderHeatmap(data, out);
   } catch(e) {
     setError(out, e.message);
@@ -733,47 +916,58 @@ async function runHeatmap() {
 }
 
 function renderHeatmap(data, out) {
-  if (!data.steps || !data.steps.length) { out.innerHTML = ''; return; }
+  if (!data.steps?.length) { out.innerHTML=''; return; }
   
-  // Extract all unique hypothesis IDs
-  const allIds = new Set();
-  data.steps.forEach(step => {
-    Object.keys(step.eta_matrix).forEach(id => allIds.add(id));
+  const ledger = data.ledger || {};
+  // Collect all IDs, fallback to basic scan if ledger is missing
+  const allIds = new Set(Object.keys(ledger));
+  data.steps.forEach(s => Object.keys(s.eta_matrix).forEach(id => allIds.add(id)));
+  const ids = [...allIds].sort();
+  
+  let html = `<div class="matrix-wrap"><table><tr><th style="text-align:left;width:30%">Step</th>`;
+  ids.forEach(id => {
+    // Show canonical text under the ID
+    const snippet = ledger[id]?.text ? ledger[id].text.substring(0, 25) + '...' : '';
+    html += `<th title="${ledger[id]?.text || ''}">${id}<br><span style="font-size:0.7em;font-weight:normal;color:var(--muted)">${snippet}</span></th>`;
   });
-  const ids = Array.from(allIds).sort();
-
-  let html = `<div class="matrix-wrap"><table><tr><th style="text-align:left; width:40%;">Step Text</th>`;
-  ids.forEach(id => html += `<th>${id} (η)</th>`);
-  html += `</tr>`;
-
+  html += '</tr>';
+  
   data.steps.forEach(step => {
-    html += `<tr>
-      <td style="text-align:left; font-size: 0.8rem;"><strong>${step.step_index + 1}</strong>: ${step.text}</td>`;
-    
+    html += `<tr><td style="text-align:left;font-size:.8rem"><strong>${step.step_index+1}</strong>: ${step.text}</td>`;
     ids.forEach(id => {
       const val = step.eta_matrix[id] || 0;
-      // Calculate heat intensity (transition from dark blue/grey to bright red)
-      const intensity = Math.min(val / 10, 1); 
-      const r = Math.round(248 * intensity + 34 * (1-intensity));
-      const g = Math.round(113 * intensity + 38 * (1-intensity));
-      const b = Math.round(113 * intensity + 58 * (1-intensity));
       
-      const bg = val > 0 ? `rgb(${r},${g},${b})` : 'var(--bg3)';
-      const fg = val > 0 ? '#fff' : 'var(--muted)';
-      const fw = val > 0 ? 'bold' : 'normal';
+      // Find the phase for this entity in this step, if present
+      const hyp = step.result.hypotheses.find(h => h.id === id);
+      const phase = hyp ? hyp.phase : null;
+
+      const intensity = Math.min(val/10, 1);
+      const r = Math.round(248*intensity + 34*(1-intensity));
+      const g = Math.round(113*intensity + 38*(1-intensity));
+      const b = Math.round(113*intensity + 58*(1-intensity));
+      const bg = val>0 ? `rgb(${r},${g},${b})` : 'var(--bg3)';
       
-      html += `<td style="background:${bg}; color:${fg}; font-weight:${fw};">${val > 0 ? val.toFixed(1) : '—'}</td>`;
+      let cellContent = val > 0 ? val.toFixed(1) : '—';
+      if (phase) {
+         cellContent += ` <span class="chip chip-${phase}" style="padding:0.1rem 0.3rem; font-size:0.65rem; float:right;">${phase}</span>`;
+      }
+
+      html += `<td style="background:${bg};color:${val>0?'#fff':'var(--muted)'};font-weight:${val>0?'bold':'normal'};vertical-align:middle;">
+        ${cellContent}</td>`;
     });
-    html += `</tr>`;
+    html += '</tr>';
   });
-  
-  html += `</table></div>`;
-  html += `<p style="font-size:.75rem;color:var(--muted);margin-top:.6rem">
-    Cells show η_i (accumulated holding cost). Warmer colors = deeper historical embeddedness. 
-    Removing a proposition with a high η_i requires more thermodynamic work to undo its correlations.
-  </p>`;
+  html += `</table></div>
+    <p style="font-size:.75rem;color:var(--muted);margin-top:.6rem">
+    <strong>"N_max": ${data.N_max ?? '∞'}</strong><br>
+    Warmer = deeper historical embeddedness (higher η_i). Removing high-η propositions requires
+    more thermodynamic work. Badges denote the entity's phase in that specific step.</p>`;
+    
   out.innerHTML = html;
 }
+
+//  Init
+loadModels();
 </script>
 </body>
 </html>
